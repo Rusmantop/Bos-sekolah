@@ -396,7 +396,7 @@
         { id: 'n1', noNota: 'NT-412/2026', tahun: 2026, tanggal: '2026-01-12', namaToko: 'TOKO ATK JAYA SELALU', alamatToko: 'Jl. Merdeka No. 42A', items: [{ nama: 'Map Snelhecker Plastik Biru', qty: 20, harga: 5000 }, { nama: 'Kertas HVS A4 70gr', qty: 10, harga: 55000 }], total: 650000 }
       ];
       state.spd = [
-        { id: 'spd1', noSpd: '052/SPD-BOS/SDN-01/2026', tahun: 2026, tanggal: '2026-01-15', namaPelaksana: 'Siti Aminah, S.Pd', nip: '19880202 201503 2 004', keperluan: 'Mengikuti Kegiatan Workshop BOS / KKG Kecamatan', tujuan: 'Gedung KPRI / Kantor Kecamatan', total: 200000 }
+        { id: 'spd1', noSpd: '052/SPD-BOS/SDN-01/2026', tahun: 2026, tanggal: '2026-01-15', namaPelaksana: 'Siti Aminah, S.Pd', nip: '19880202 201503 2 004', keperluan: 'Mengikuti Kegiatan Workshop BOS / KKG Kecamatan', tujuan: 'Gedung KPRI / Kantor Kecamatan', rincianBiaya: [{ nama: 'Uang Harian / Saku Dinas', nominal: 150000 }, { nama: 'Transportasi PP Darat', nominal: 50000 }], total: 200000 }
       ];
       state.honorarium = [
         { id: 'h1', noBukti: 'HON-808/BOS/2026', tahun: 2026, tanggal: '2026-01-20', namaPenerima: 'Andi Pratama, S.Pd', nip: '-', jabatan: 'Guru GTT (Honorer)', mataKegiatan: 'Pembayaran Jasa Guru Pramubakti dan Ekstrakurikuler', deskripsi: 'Pembina Pramuka Kls V', volume: 3, satuan: 'Bulan', tarif: 500000, pphPersen: 0, gross: 1500000, pajak: 0, bersih: 1500000, kepsek: 'BAPAK DEMO, S.Pd', bendahara: 'IBUK DEMO, S.Pd', catatan: 'Pembayaran tunai bulan berjalan.' }
@@ -411,11 +411,9 @@
     async function dbLoadAll() {
       if (IS_PREVIEW) return;
       try {
-        // Profil sekolah
         const sSnap = await fbMods.getDoc(fbMods.doc(fbDb, 'settings_sekolah', 'profil'));
         if (sSnap.exists()) state.sekolah = { ...state.sekolah, ...sSnap.data() };
 
-        // Koleksi utama
         const cols = ['users','rkas','bku','kwitansi','surat_pemesanan','berita_acara','nota_belanja','spd','honorarium'];
         for (const c of cols) {
           const snap = await fbMods.getDocs(fbMods.collection(fbDb, c));
@@ -517,7 +515,7 @@
       document.getElementById('modal-body').innerHTML = bodyHtml;
       root.classList.remove('hidden');
       root.classList.add('flex');
-      lucide.createIcons();
+      refreshIcons();
     }
 
     function closeModal() {
@@ -1390,15 +1388,6 @@
         const rows = (n.items || []).map((it, idx) => `<tr><td style="border:1px solid #000;padding:4px 6px;text-align:center;">${idx+1}</td><td style="border:1px solid #000;padding:4px 6px;">${esc(it.nama)}</td><td style="border:1px solid #000;padding:4px 6px;text-align:center;">${it.qty}</td><td style="border:1px solid #000;padding:4px 6px;text-align:right;">${rp(it.harga)}</td><td style="border:1px solid #000;padding:4px 6px;text-align:right;">${rp(it.qty*it.harga)}</td></tr>`).join('');
         printDocumentHtml(`NOTA BELANJA — ${n.noNota}`, `<p><strong>Toko/Penyedia:</strong> ${esc(n.namaToko)} (${esc(n.alamatToko || '-')})<br/><strong>Tanggal:</strong> ${esc(n.tanggal)}</p><table style="width:100%;border-collapse:collapse;margin-top:12px;font-size:10.5pt;"><thead><tr><th style="border:1px solid #000;padding:6px;">No</th><th style="border:1px solid #000;padding:6px;">Nama Barang</th><th style="border:1px solid #000;padding:6px;">Qty</th><th style="border:1px solid #000;padding:6px;">Harga</th><th style="border:1px solid #000;padding:6px;">Jumlah</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><th colspan="4" style="border:1px solid #000;padding:6px;text-align:right;">TOTAL</th><th style="border:1px solid #000;padding:6px;text-align:right;">${rp(n.total)}</th></tr></tfoot></table>`);
       }));
-                  <button data-del-nota="${n.id}" class="p-2 rounded-xl text-rose-500 hover:bg-rose-50 cursor-pointer"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
-                </div>
-              </div>
-            `).join('') : `<div class="bg-white rounded-3xl p-12 border border-slate-200/80 text-center text-slate-400 text-xs">Belum ada Nota Belanja</div>`}
-          </div>
-        </div>
-      `;
-
-      document.querySelectorAll('[data-del-nota]').forEach(b => b.addEventListener('click', async () => { await dbDelete('nota_belanja', b.dataset.delNota); renderPage(); }));
 
       document.getElementById('btn-nota-manual').addEventListener('click', () => {
         const bkuOut = state.bku.filter(b => Number(b.tahun) === Number(state.activeYear) && Number(b.pengeluaran) > 0);
@@ -1454,7 +1443,7 @@
         `, 'max-w-3xl');
 
         const redraw = () => {
-          document.getElementById('ni-list').innerHTML = draftItems.map((it, i) => `<div class="flex justify-between bg-white px-3 py-1.5 rounded-lg border"><span>${esc(it.nama)} (${it.qty}x ${rp(it.harga)})</span><span class="font-bold">${rp(it.qty*it.harga)}</span></div>`).join('');
+          document.getElementById('ni-list').innerHTML = draftItems.map((it) => `<div class="flex justify-between bg-white px-3 py-1.5 rounded-lg border"><span>${esc(it.nama)} (${it.qty}x ${rp(it.harga)})</span><span class="font-bold">${rp(it.qty*it.harga)}</span></div>`).join('');
           document.getElementById('ni-total').textContent = rp(draftItems.reduce((a,b)=>a+(b.qty*b.harga),0));
         };
         document.getElementById('btn-ni-add').addEventListener('click', () => {
@@ -1513,6 +1502,14 @@
         const rows = (s.rincianBiaya || [{ nama: 'Biaya Perjalanan Dinas', nominal: s.total }]).map((r, i) => `<tr><td style="border:1px solid #000;padding:4px 6px;text-align:center;">${i+1}</td><td style="border:1px solid #000;padding:4px 6px;">${esc(r.nama)}</td><td style="border:1px solid #000;padding:4px 6px;text-align:right;">${rp(r.nominal)}</td></tr>`).join('');
         printDocumentHtml(`KWITANSI PERJALANAN DINAS (SPD) — ${s.noSpd}`, `<p><strong>Pelaksana:</strong> ${esc(s.namaPelaksana)} (NIP: ${esc(s.nip || '-')})<br/><strong>Keperluan:</strong> ${esc(s.keperluan)}<br/><strong>Tujuan:</strong> ${esc(s.tujuan)}<br/><strong>Tanggal:</strong> ${esc(s.tanggal)}</p><table style="width:100%;border-collapse:collapse;margin-top:12px;font-size:10.5pt;"><thead><tr><th style="border:1px solid #000;padding:6px;">No</th><th style="border:1px solid #000;padding:6px;">Komponen Biaya</th><th style="border:1px solid #000;padding:6px;">Nominal</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><th colspan="2" style="border:1px solid #000;padding:6px;text-align:right;">TOTAL BIAYA SPD</th><th style="border:1px solid #000;padding:6px;text-align:right;">${rp(s.total)}</th></tr></tfoot></table><p style="margin-top:10px;"><em>Terbilang: ${terbilang(s.total)}</em></p>`);
       }));
+
+      document.getElementById('btn-add-spd').addEventListener('click', () => {
+        let biayaItems = [
+          { nama: 'Uang Harian / Saku Dinas', nominal: 150000 },
+          { nama: 'Transportasi PP Darat', nominal: 50000 }
+        ];
+        openModal('Buat Kwitansi Transport Perjalanan Dinas', `
+          <form id="form-spd" class="space-y-4">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><label class="text-[11px] font-bold text-slate-500 uppercase">No. Bukti Perlak (SPD)</label><input name="noSpd" value="052/${state.sekolah.prefixSpd}/${state.activeYear}" class="w-full mt-1 px-3 py-2 rounded-xl border text-sm"/></div>
               <div><label class="text-[11px] font-bold text-slate-500 uppercase">Tanggal Keluar Bukti</label><input name="tanggal" type="date" value="${todayIso()}" class="w-full mt-1 px-3 py-2 rounded-xl border text-sm"/></div>
@@ -1614,6 +1611,13 @@
         if (!h) return;
         printDocumentHtml(`BUKTI TANDA TERIMA HONORARIUM — ${h.noBukti}`, `<p><strong>Sudah Terima Dari:</strong> Bendahara BOS ${esc(state.sekolah.nama)}<br/><strong>Nama Penerima:</strong> ${esc(h.namaPenerima)}<br/><strong>Untuk Pembayaran:</strong> ${esc(h.deskripsi)} (${h.volume} ${esc(h.satuan)} x ${rp(h.tarif)})<br/><strong>Tanggal:</strong> ${esc(h.tanggal)}</p><table style="width:100%;border-collapse:collapse;margin-top:12px;font-size:10.5pt;"><tr><td style="border:1px solid #000;padding:6px;">Honorarium Kotor (Gross)</td><td style="border:1px solid #000;padding:6px;text-align:right;"><strong>${rp(h.gross)}</strong></td></tr><tr><td style="border:1px solid #000;padding:6px;">Potongan PPh 21 (${h.pphPersen||0}%)</td><td style="border:1px solid #000;padding:6px;text-align:right;">${rp(h.pajak)}</td></tr><tr><td style="border:1px solid #000;padding:6px;"><strong>Honor Bersih Diterima</strong></td><td style="border:1px solid #000;padding:6px;text-align:right;"><strong>${rp(h.bersih)}</strong></td></tr></table><p style="margin-top:10px;"><em>Terbilang: ${terbilang(h.bersih)}</em></p>`);
       }));
+
+      document.getElementById('btn-add-honor').addEventListener('click', () => {
+        openModal('Buat Bukti Tanda Terima Pembayaran Honor', `
+          <form id="form-honor" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div><label class="text-[11px] font-bold text-slate-500 uppercase">Nomor Bukti Honor</label><input name="noBukti" value="${state.sekolah.prefixHonor}-${Math.floor(100+Math.random()*900)}/BOS/${state.activeYear}" class="w-full mt-1 px-3 py-2 rounded-xl border text-sm"/></div>
+              <div><label class="text-[11px] font-bold text-slate-500 uppercase">Tanggal Transaksi</label><input name="tanggal" type="date" value="${todayIso()}" class="w-full mt-1 px-3 py-2 rounded-xl border text-sm"/></div>
               <div><label class="text-[11px] font-bold text-slate-500 uppercase">Nama & Gelar Penerima</label><input name="namaPenerima" required class="w-full mt-1 px-3 py-2 rounded-xl border text-sm"/></div>
               <div><label class="text-[11px] font-bold text-slate-500 uppercase">Deskripsi Tugas</label><input name="deskripsi" value="Pembina Pramuka Kls V" class="w-full mt-1 px-3 py-2 rounded-xl border text-sm"/></div>
               <div><label class="text-[11px] font-bold text-slate-500 uppercase">Banyak Alokasi (Vol)</label><input id="h-vol" name="volume" type="number" value="3" class="w-full mt-1 px-3 py-2 rounded-xl border text-sm"/></div>
